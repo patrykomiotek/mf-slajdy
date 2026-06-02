@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Architektura Mikrofrontendów w Angularze</title>
+
+    <link rel="stylesheet" href="vendor/reveal/dist/reveal.css" />
+    <link rel="stylesheet" href="vendor/reveal/dist/theme/black.css" id="theme" />
+    <link rel="stylesheet" href="vendor/reveal/plugin/highlight/monokai.css" />
+
+    <style>
+      :root {
+        --r-heading-text-transform: none;
+      }
+      .reveal h1 { font-size: 2.0em; }
+      .reveal h2 { font-size: 1.5em; color: #4fc3f7; }
+      .reveal h3 { color: #81d4fa; }
+      .reveal section img { border: none; background: none; box-shadow: none; }
+      .reveal pre { width: 100%; font-size: 0.55em; box-shadow: none; }
+      .reveal pre code { max-height: 520px; padding: 1em; border-radius: 8px; }
+      .reveal .small { font-size: 0.7em; }
+      .reveal .smaller { font-size: 0.55em; }
+      .reveal .muted { color: #9e9e9e; }
+      .reveal .tag {
+        display: inline-block; font-size: 0.45em; padding: 2px 10px; border-radius: 999px;
+        background: #4fc3f7; color: #04222e; font-weight: 700; vertical-align: middle; margin-left: 8px;
+      }
+      .reveal .tag.day2 { background: #ffb74d; color: #2e1a04; }
+      .reveal .tag.exercise { background: #a5d6a7; color: #0c2e0e; }
+      .reveal .cols { display: flex; gap: 40px; align-items: flex-start; }
+      .reveal .cols > div { flex: 1; }
+      .reveal .pros { color: #a5d6a7; }
+      .reveal .cons { color: #ef9a9a; }
+      .reveal .checkpoint {
+        border: 2px solid #a5d6a7; border-radius: 12px; padding: 20px 30px; background: rgba(0,0,0,0.45);
+      }
+      .reveal .checkpoint h2 { color: #b9f6ca; }
+      /* Czytelność checkpointów: jasny tekst + widoczny inline code (był zbyt ciemny) */
+      .reveal .checkpoint ul,
+      .reveal .checkpoint li,
+      .reveal .checkpoint p { color: #f1f8e9; }
+      .reveal .checkpoint .small { font-size: 0.8em; line-height: 1.4; }
+      .reveal .checkpoint .smaller { font-size: 0.62em; }
+      .reveal .checkpoint .dod { color: #c8e6c9; }
+      .reveal .checkpoint code,
+      .reveal .checkpoint .nx { color: #ffe082; background: rgba(255,255,255,0.10); padding: 1px 6px; border-radius: 4px; }
+      .reveal .checkpoint .nx { color: #ffcc80; background: transparent; font-style: italic; }
+      .reveal section.section-divider h1 { color: #fff; }
+      .reveal .badge { font-size: 0.4em; color: #04222e; background:#4fc3f7; padding:2px 8px; border-radius:4px; }
+      .reveal aside.notes { font-size: 16px; }
+      .reveal ul { display: block; }
+      .reveal .lead { font-size: 1.1em; }
+      kbd { background:#333; border-radius:4px; padding:1px 6px; font-size:0.8em; }
+    </style>
+  </head>
+  <body>
+    <div class="reveal">
+      <div class="slides">
+
+        <!-- ============================ TYTUŁ ============================ -->
+        <section data-background-gradient="linear-gradient(to bottom, #0b3d4f, #04222e)">
+          <h1>Architektura Mikrofrontendów</h1>
+          <h3>w Angularze + Nx + Module Federation</h3>
+          <p class="muted">Szkolenie 2-dniowe · Luxmed · 2–3.06.2026</p>
+          <p class="small muted">Patryk Omiotek · Bottega IT Minds</p>
+          <aside class="notes">
+            Cel: po 2 dniach uczestnik rozumie kiedy i dlaczego stosować mikrofrontendy, zna
+            kompromisy, i potrafi zbudować działającą aplikację MF w Angular + Nx + Webpack Module Federation
+            (host + remoty, kontrakty typów, komunikacja, dynamiczny manifest, deploy).
+            Grupa: silny Angular/RxJS/NgRx, słaby Module Federation / Webpack / Nx – czyli skupiamy się na MF,
+            a Angulara traktujemy jako znany grunt.
+          </aside>
+        </section>
+
+        <!-- ============================ JAK PRACUJEMY ============================ -->
+        <section>
+          <h2>Jak pracujemy</h2>
+          <ul>
+            <li>Slajdy są <strong>interaktywne</strong> – część modyfikujemy na żywo.</li>
+            <li>Repozytorium aktualizowane w trakcie – zaglądaj po nowe wersje.</li>
+            <li>„Ponglish" – terminy techniczne zostają po angielsku.</li>
+            <li>Przykłady rosną <strong>stopniowo</strong>: od prostych do zaawansowanych.</li>
+            <li>Nie ma głupich pytań. 🙂</li>
+          </ul>
+          <aside class="notes">
+            Podkreśl, że ćwiczenia tworzą jeden ciąg – każde dokłada cegiełkę do tej samej aplikacji.
+            Kto utknie, dostaje gałąź/tag z rozwiązaniem poprzedniego kroku, żeby nie wypaść z rytmu.
+          </aside>
+        </section>
+
+        <section>
+          <h2>Przydatne linki</h2>
+          <ul class="small">
+            <li><a href="https://module-federation.io">module-federation.io</a> – dokumentacja, glossary, przewodnik Angular</li>
+            <li><a href="https://nx.dev">nx.dev</a> – monorepo, dynamic module federation with Angular</li>
+            <li><a href="https://github.com/angular-architects/module-federation-plugin">angular-architects/module-federation-plugin</a> – Native Federation</li>
+            <li>Repozytoria: <span class="muted">starter-no-nx (pracujemy) · info-mf (wzorzec bez Nx) · info-mf-nx (wzorzec Nx)</span></li>
+            <li>Książki: <em>Enterprise Angular</em> (Steyer i in.), <em>Building Micro-Frontends</em> (Luca Mezzalira)</li>
+          </ul>
+        </section>
+
+        <!-- ============================ AGENDA ============================ -->
+        <section>
+          <h2>Agenda – 2 dni</h2>
+          <div class="cols small">
+            <div>
+              <h3>Dzień 1 – fundamenty</h3>
+              <ul>
+                <li>Style architektoniczne (monolit, server-side, client-side)</li>
+                <li>Mikrofrontendy strategicznie: drivery, korzyści vs koszty</li>
+                <li>MF a kultura DevOps</li>
+                <li>6 pryncypiów architektury MF</li>
+                <li>Module Federation + Nx – wprowadzenie</li>
+                <li>⚙️ Ćwiczenia 1–5: architektura → exposes → BFF → routing → lista</li>
+              </ul>
+            </div>
+            <div>
+              <h3>Dzień 2 – implementacja</h3>
+              <ul>
+                <li>Remote przez routing i jako komponent</li>
+                <li>Kontrakty typów między MF</li>
+                <li>Komunikacja: event-bus, współdzielony stan</li>
+                <li>Shared dependencies i wersjonowanie</li>
+                <li>Dynamiczny manifest + deployment</li>
+                <li>Design system, Storybook, BFF</li>
+                <li>⚙️ Ćwiczenia 6–12: komunikacja → dynamiczny MF → deploy</li>
+                <li>Co dalej: Native Federation</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================ PLAN ĆWICZEŃ ============================ -->
+        <section class="checkpoint">
+          <h2>Plan ćwiczeń <span class="tag exercise">tor bez Nx</span></h2>
+          <p class="smaller">Jeden ciąg – budujemy „InfoProjekt": <code>shell</code> + <code>flights</code>/<code>cart</code>/<code>user</code> + <code>backend</code>. Nx pokazujemy na końcu jako nadbudowę.</p>
+          <div class="cols smaller">
+            <div>
+              <strong>Dzień 1 – fundamenty</strong>
+              <ol>
+                <li>Architektura bez Nx (osobne apki + monolit <code>spa</code>)</li>
+                <li>Remote wystawia moduł (<code>exposes</code>)</li>
+                <li>Backend (BFF) + DTO</li>
+                <li>Remote przez routing (statycznie)</li>
+                <li>Lista lotów z BFF</li>
+              </ol>
+            </div>
+            <div>
+              <strong>Dzień 2 – komunikacja i skalowanie</strong>
+              <ol start="6">
+                <li>Remote jako komponent (<code>NgComponentOutlet</code>)</li>
+                <li>Kontrakty typów (koniec z <code>any</code>)</li>
+                <li>Komunikacja między MF (zdarzenia)</li>
+                <li>Dodawanie do koszyka</li>
+                <li>MF User: login + propagacja</li>
+                <li>Refaktor na manifest dynamiczny</li>
+                <li>Design system + deploy</li>
+              </ol>
+            </div>
+          </div>
+          <p class="smaller dod">Treść: <code>CWICZENIA.md</code> · na Slacka: <code>cwiczenia-slack.md</code> · rozwiązania: <code>info-mf</code></p>
+        </section>
+
+        <!-- ======================================================================= -->
+        <!-- DZIEŃ 1 -->
+        <!-- ======================================================================= -->
+        <section class="section-divider" data-background-color="#0b3d4f">
+          <h1>Dzień 1</h1>
+          <h3>Fundamenty i pierwsza federacja</h3>
+        </section>
+
+        <!-- ===== SEKCJA: STYLE ARCHITEKTONICZNE ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#123">
+            <h1>Style architektoniczne na frontendzie</h1>
+            <p class="muted">monolit · integracja server-side · integracja client-side</p>
+          </section>
+
+          <section>
+            <h2>Monolit</h2>
+            <p>Tradycyjna architektura: cały system – UI, logika biznesowa, dane – zbudowany jako <strong>jedna spójna całość</strong>.</p>
+            <ul class="small">
+              <li>Jeden duży proces, wspólna baza kodu (jedno repo)</li>
+              <li>Silne sprzężenie (tight coupling)</li>
+              <li>Jeden (duży) zespół</li>
+              <li>Jeden deployment – nawet mała zmiana = redeploy całości</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Monolit – zalety i wady</h2>
+            <div class="cols">
+              <div class="pros">
+                <h3>Zalety</h3>
+                <ul class="small">
+                  <li>Łatwy start</li>
+                  <li>Prostsze testowanie (jeden system)</li>
+                  <li>Niższy koszt infrastruktury</li>
+                </ul>
+              </div>
+              <div class="cons">
+                <h3>Wady</h3>
+                <ul class="small">
+                  <li>Trudność skalowania</li>
+                  <li>Rosnąca złożoność</li>
+                  <li>Wolniejszy cykl wdrożeń (większe ryzyko)</li>
+                  <li>Technology lock-in</li>
+                </ul>
+              </div>
+            </div>
+            <aside class="notes">
+              Dla grupy z React-em: to ten sam problem co duży monorepo-SPA – różnica w tym, że MF
+              pozwala rozbić deployment, nie tylko kod.
+            </aside>
+          </section>
+
+          <section>
+            <h2>Integracja server-side</h2>
+            <p class="small">Kompozycja po stronie serwera: fragmenty UI z różnych mikroserwisów składane w jedną stronę na serwerze, wysyłane do przeglądarki jako gotowy HTML.</p>
+            <ol class="smaller">
+              <li><strong>Request</strong> → klient trafia do serwera „composera"</li>
+              <li><strong>Server-Side Composition</strong> → composer pobiera fragmenty z mikroserwisów wg URL/parametrów</li>
+              <li><strong>Stitching</strong> → łączy fragmenty w jeden dokument HTML</li>
+              <li><strong>Response</strong> → gotowy HTML wraca do przeglądarki</li>
+            </ol>
+            <p class="smaller muted">Przykłady: Server-Side Includes, Edge-Side Includes, Module Federation w trybie SSR.</p>
+          </section>
+
+          <section>
+            <h2>Integracja server-side – +/−</h2>
+            <div class="cols">
+              <div class="pros"><h3>Zalety</h3>
+                <ul class="smaller">
+                  <li>Szybkość ładowania, SEO-friendly</li>
+                  <li>Łatwiejsze zarządzanie stanem</li>
+                  <li>Niezależne zespoły</li>
+                  <li>Działa bez JS (starsze przeglądarki)</li>
+                </ul>
+              </div>
+              <div class="cons"><h3>Wady</h3>
+                <ul class="smaller">
+                  <li>Złożoność serwera composera</li>
+                  <li>Zależności wdrożeniowe (warstwa kompozycji)</li>
+                  <li>Dodatkowe opóźnienie</li>
+                  <li>Brak interaktywności bez JS</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <h2>Integracja client-side</h2>
+            <p class="small">Kompozycja w przeglądarce: <strong>shell/container</strong> składa i renderuje poszczególne MF; każdy MF dostarczany niezależnie (własny HTML/CSS/JS).</p>
+            <ol class="smaller">
+              <li><strong>Initial Request</strong> → przeglądarka pobiera szkielet HTML z shella</li>
+              <li><strong>Fetching</strong> → wg logiki shella dociągane zasoby (JS/CSS) per MF</li>
+              <li><strong>Client-Side Composition</strong> → JS renderuje komponenty w wyznaczone miejsca DOM</li>
+              <li><strong>State Management</strong> → komunikacja przez event-bus, Custom Events, globalny stan</li>
+            </ol>
+            <p class="smaller badge">To jest ścieżka, którą realizujemy na tym szkoleniu (Module Federation).</p>
+          </section>
+
+          <section>
+            <h2>Integracja client-side – +/−</h2>
+            <div class="cols">
+              <div class="pros"><h3>Zalety</h3>
+                <ul class="smaller">
+                  <li>Pełna niezależność zespołów</li>
+                  <li>Elastyczność technologiczna (framework per MF)</li>
+                  <li>Szybkie wdrożenia</li>
+                  <li>Minimalna infrastruktura serwerowa</li>
+                  <li>Wyższa interaktywność / dynamika</li>
+                </ul>
+              </div>
+              <div class="cons"><h3>Wady</h3>
+                <ul class="smaller">
+                  <li>Większa złożoność po stronie klienta, ryzyko konfliktów</li>
+                  <li>Wolniejsze pierwsze ładowanie, większy bundle</li>
+                  <li>Problemy z SEO</li>
+                  <li>Złożoność zarządzania komunikacją</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- ===== SEKCJA: MF STRATEGICZNIE ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#123">
+            <h1>Mikrofrontendy strategicznie</h1>
+            <p class="muted">drivery architektoniczne · problemy · korzyści vs koszty</p>
+          </section>
+
+          <section>
+            <h2>Drivery architektoniczne</h2>
+            <p class="small">Decyzja o MF nie jest przypadkowa – napędzają ją konkretne wyzwania biznesowe/techniczne. Zrozumienie „driverów" to klucz do uzasadnienia adopcji.</p>
+            <ol class="small">
+              <li>Przyspieszenie cyklu wdrożeń (niezależny deployment → time-to-market)</li>
+              <li>Skalowalność organizacyjna („you build it, you run it")</li>
+              <li>Elastyczność technologiczna (polyglot, stopniowa migracja)</li>
+              <li>Odporność i izolacja błędów</li>
+              <li>Uproszczenie utrzymania i redukcja złożoności</li>
+            </ol>
+          </section>
+
+          <section>
+            <h2>Problemy rozwiązywane przez MF</h2>
+            <ul class="small">
+              <li><strong>„Wielka kula błota"</strong> – monolit nie do ogarnięcia → podział wg złożoności</li>
+              <li><strong>Długi czas wdrożeń</strong> – z tygodni do godzin/minut</li>
+              <li><strong>Zależności między zespołami</strong> – autonomiczne zespoły, własne tempo</li>
+              <li><strong>Brak elastyczności technologicznej</strong> – różne techy, stopniowa migracja</li>
+              <li><strong>Skalowalność i wydajność</strong> – niezależne skalowanie gorącej części (np. strona produktów na Black Friday)</li>
+            </ul>
+            <aside class="notes">
+              Mocno podkreśl: MF to środek do celu biznesowego, nie cel sam w sobie.
+              Przekonanie zarządu = pokazanie którego z tych problemów dotyka organizacja.
+            </aside>
+          </section>
+
+          <section>
+            <h2>Oczekiwane korzyści</h2>
+            <ul class="small pros">
+              <li>Szybkie, niezależne wdrożenia</li>
+              <li>Autonomia zespołów</li>
+              <li>Skalowalność organizacyjna (ucieczka od „wielkiej kuli błota")</li>
+              <li>Elastyczność technologiczna (migracja bez kosztownego rewrite'u)</li>
+              <li>Zwiększona odporność systemu (awaria jednego MF ≠ awaria całości)</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Gwarantowane koszty</h2>
+            <ul class="small cons">
+              <li>Złożoność operacyjna (więcej infry, monitoringu, logowania, koordynacji wdrożeń)</li>
+              <li>Wyzwania w komunikacji między frontendami (współdzielony stan, ryzyko duplikacji/konfliktów)</li>
+              <li>Zwiększony narzut technologiczny (każdy MF ma własne zależności → większy bundle)</li>
+              <li>Złożoność testów end-to-end</li>
+              <li>Koszty infrastruktury i zespołu DevOps</li>
+            </ul>
+          </section>
+
+          <section data-background-color="#1a237e">
+            <h2>Wniosek strategiczny</h2>
+            <p class="lead">Stosuj MF tylko wtedy, gdy <strong>potencjalne korzyści biznesowe przewyższają gwarantowane koszty techniczne</strong>.</p>
+            <p class="small">Decyzja świadoma, po analizie potrzeb i gotowości organizacji – nie z mody.</p>
+          </section>
+        </section>
+
+        <!-- ===== SEKCJA: DEVOPS ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#123">
+            <h1>Mikrofrontendy a kultura DevOps</h1>
+          </section>
+          <section>
+            <h2>Dlaczego idą w parze?</h2>
+            <p class="small">MF to nie tylko zmiana techniczna, ale i kulturowa. Sukces zależy od dojrzałości DevOps.</p>
+            <ul class="small">
+              <li><strong>Autonomia i odpowiedzialność</strong> – „you build it, you run it"</li>
+              <li><strong>Automatyzacja CI/CD</strong> – niezależne wdrożenia wymagają solidnych pipeline'ów per MF</li>
+              <li><strong>Monitoring i obserwowalność</strong> – środowisko rozproszone, trzeba wiedzieć który MF zawiódł</li>
+              <li><strong>Komunikacja i współpraca</strong> – wspólne standardy, kontrakty API, protokoły komunikacji</li>
+            </ul>
+            <p class="small badge">Adopcja MF bez gotowej kultury DevOps to przepis na porażkę.</p>
+          </section>
+        </section>
+
+        <!-- ===== SEKCJA: PRYNCYPIA ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#123">
+            <h1>Pryncypia architektury mikrofrontendowej</h1>
+            <p class="muted">6 zasad wg Luca Mezzalira</p>
+          </section>
+
+          <section>
+            <h2>1. Modelowanie wokół domeny biznesowej</h2>
+            <p class="small">Nie dziel aplikacji wg warstw technicznych (HeaderService, FooterService). Modeluj wokół <strong>domen/funkcjonalności</strong> → Domain-Driven Design.</p>
+            <div class="cols smaller">
+              <div class="cons"><strong>Antywzorzec</strong><br/>Zespół A: całe UI<br/>Zespół B: cała logika<br/>Zespół C: warstwa danych<br/>→ ciągłe zależności</div>
+              <div class="pros"><strong>Wzorzec</strong><br/>Zespół Produktów<br/>Zespół Koszyka<br/>Zespół Płatności<br/>→ każdy owner front+back swojej domeny</div>
+            </div>
+          </section>
+
+          <section>
+            <h2>1. Domena – konsekwencje</h2>
+            <ul class="small">
+              <li><strong>Poczucie własności</strong> – jeden zespół: projekt, implementacja, deploy, monitoring swojego MF</li>
+              <li><strong>Komunikacja przez zdarzenia</strong> – MF publikuje <code>product-added-to-cart</code>, a nie wywołuje funkcji Koszyka. Loose coupling.</li>
+              <li><strong>Unikanie współdzielenia kodu</strong> – jeśli musisz dzielić UI, rób to przez <strong>Design System</strong> (np. biblioteka komponentów + Storybook), nie przez wspólny kod sprzęgający zespoły.</li>
+            </ul>
+            <aside class="notes">
+              To pryncypium realizujemy wprost: event-bus (komunikacja zdarzeniowa) + libs/contracts (kontrakty)
+              + tim-ui/Storybook (design system). Zapowiedz, że dzień 2 to implementacja tych trzech.
+            </aside>
+          </section>
+
+          <section>
+            <h2>2. Automatyzacja</h2>
+            <ul class="small">
+              <li>Automatyzacja budowania i testowania – CI per MF (unit, statyczna analiza, artefakt, integ., e2e)</li>
+              <li>Automatyzacja wdrożeń – CD, deploy wielokrotnie dziennie, rutynowo i bezpiecznie</li>
+              <li>Infrastructure as Code – Terraform, Kubernetes; środowiska wersjonowane i odtwarzalne</li>
+              <li>Narzędzia i monitoring – centralne logowanie (ELK), metryki (Prometheus/Grafana)</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>3. Decentralizacja decyzyjności</h2>
+            <ul class="small">
+              <li>Autonomia technologiczna zespołów – najlepsze narzędzie do zadania</li>
+              <li><strong>Prawo do porażki</strong> – zły wybór dotyka jednego MF, nie całego systemu; zachęca do eksperymentów</li>
+              <li>Mniej „wąskich gardeł" – brak czekania na centralne decyzje</li>
+            </ul>
+            <p class="small muted">Decentralizacja ≠ chaos. Zespoły uzgadniają wspólne standardy (komunikacja, security, accessibility), ale mają szeroką swobodę technologiczną.</p>
+          </section>
+
+          <section>
+            <h2>4. Niezależne wdrożenia</h2>
+            <ul class="small">
+              <li>Niezależne cykle wydawnicze – zespół Koszyka wdraża niezależnie</li>
+              <li>Większa częstotliwość, mniejsze wdrożenia – łatwiejszy rollback</li>
+              <li>Izolacja błędów – awaria płatności nie wywraca strony produktów</li>
+              <li>Optymalizacja zasobów – konteneryzacja (Docker), niezależne skalowanie</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>5. Izolowanie awarii</h2>
+            <ul class="small">
+              <li>Izolacja na poziomie wdrożenia – zła wersja „Koszyka" dotyka tylko jego</li>
+              <li>Izolacja w czasie rzeczywistym (runtime) – pokaż prosty komunikat zamiast pustej strony</li>
+              <li><strong>Circuit Breaker</strong> – gdy MF nie odpowiada, „bezpiecznik" się otwiera; reszta działa</li>
+              <li>Większa stabilność i odporność → lepszy UX i dostępność</li>
+            </ul>
+            <aside class="notes">
+              W Angularze: lazy load remota w try/catch, fallback komponent, opcjonalnie sygnał stanu „remote down".
+              Pokażemy minimalny wariant przy ładowaniu employees w shellu.
+            </aside>
+          </section>
+
+          <section>
+            <h2>6. Observability</h2>
+            <p class="small">Pojedyncza transakcja użytkownika (np. dodanie produktu do koszyka) może przechodzić przez wiele MF. Trzy filary:</p>
+            <div class="cols smaller">
+              <div><strong>Logs</strong><br/>centralny system (ELK/Splunk), <em>correlation ID</em></div>
+              <div><strong>Metrics</strong><br/>czas odpowiedzi, błędy, zasoby (Prometheus/Grafana)</div>
+              <div><strong>Traces</strong><br/>śledzenie żądania przez kolejne MF</div>
+            </div>
+            <p class="small muted">Zintegrowane podejście: wspólne standardy logowania/metryk/tracingu w całym ekosystemie.</p>
+          </section>
+        </section>
+
+        <!-- ===== SEKCJA: MODULE FEDERATION ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#0b3d4f">
+            <h1>Module Federation</h1>
+            <p class="muted">wzorzec integracji client-side</p>
+          </section>
+
+          <section>
+            <h2>Czym jest Module Federation?</h2>
+            <p class="small">Wzorzec architektoniczny <strong>decentralizacji aplikacji JS</strong> (analogia do mikroserwisów na backendzie). Pozwala współdzielić kod i zasoby między wieloma aplikacjami JS (mikrofrontendami) <strong>w runtime</strong>.</p>
+            <ul class="small">
+              <li>Redukcja duplikacji kodu</li>
+              <li>Lepsza utrzymywalność</li>
+              <li>Mniejszy łączny rozmiar aplikacji (shared deps)</li>
+              <li>Wyższa wydajność</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Pojęcia (glossary)</h2>
+            <ul class="small">
+              <li><strong>Host</strong> (shell) – aplikacja, która konsumuje remoty</li>
+              <li><strong>Remote</strong> – aplikacja, która <code>exposes</code> moduły do konsumpcji</li>
+              <li><strong>exposes</strong> – co remote udostępnia (np. <code>./Routes</code>, <code>./Component</code>)</li>
+              <li><strong>remotes</strong> – które remoty host ładuje</li>
+              <li><strong>shared</strong> – zależności współdzielone (Angular, RxJS) – singletony</li>
+              <li><strong>remoteEntry</strong> – plik wejściowy remota (manifest co eksportuje)</li>
+              <li><strong>Manifest</strong> – mapa nazwa remota → URL (dynamiczna federacja)</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Host i remote – koncepcyjnie</h2>
+            <pre><code class="language-text" data-trim>
+            ┌─────────────────────── SHELL (host) ───────────────────────┐
+            │  routing, layout, nawigacja, "miejsca" na remoty           │
+            │     ▲ loadChildren / NgComponentOutlet                     │
+            └─────┼───────────────┬───────────────┬──────────────────────┘
+                  │               │               │   (ładowane w runtime)
+            ┌─────┴────┐   ┌──────┴─────┐   ┌─────┴──────┐
+            │ flights  │   │   cart     │   │ employees  │   ← remoty
+            │ exposes  │   │  exposes   │   │  exposes   │
+            │ ./Routes │   │  ./Routes  │   │ ./Routes + │
+            │          │   │            │   │ ./EmplList │
+            └──────────┘   └────────────┘   └────────────┘
+                  shared: @angular/core, @angular/router, rxjs (singletony)
+            </code></pre>
+          </section>
+
+          <section>
+            <h2>Use cases &amp; przyszłość</h2>
+            <div class="cols small">
+              <div>
+                <h3>Use cases</h3>
+                <ul class="smaller">
+                  <li>Duże aplikacje</li>
+                  <li>Architektura mikrofrontendowa</li>
+                  <li>Praca wielu zespołów</li>
+                </ul>
+              </div>
+              <div>
+                <h3>Features</h3>
+                <ul class="smaller">
+                  <li>Code sharing / dependency reuse</li>
+                  <li>Manifest, Runtime, Runtime Plugins</li>
+                  <li>Dynamic type prompt, Chrome DevTool</li>
+                  <li>Wsparcie Rspack i Webpack</li>
+                </ul>
+              </div>
+            </div>
+            <p class="small muted">Cel: stać się standardem budowy dużych aplikacji webowych (jak mikroserwisy na backendzie) – Router, Sandbox, SSR.</p>
+          </section>
+        </section>
+
+        <!-- ===== SEKCJA: NX ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#0b3d4f">
+            <h1>Nx – fundament monorepo</h1>
+          </section>
+          <section>
+            <h2>Nx.dev – zalety</h2>
+            <ul class="small pros">
+              <li>Zarządzanie monorepo – łatwe współdzielenie kodu i zależności</li>
+              <li>Graf zależności + <code>affected</code> – taski tylko dla zmienionych projektów → szybsze CI/CD</li>
+              <li>Współdzielenie kodu – biblioteki komponentów/funkcji</li>
+              <li>Schematy i generatory – nowe MF/komponenty/serwisy, spójna struktura</li>
+              <li>Integracje: Angular/React/Vue + Jest, Cypress/Playwright, ESLint, Storybook</li>
+            </ul>
+          </section>
+          <section>
+            <h2>Nx.dev – wady</h2>
+            <ul class="small cons">
+              <li>Krzywa uczenia – własne konwencje i ekosystem</li>
+              <li>Złożoność na początku – overkill dla małych aplikacji</li>
+              <li>Dodatkowa warstwa abstrakcji – trudniejszy debug dla nowych</li>
+              <li>Ryzyko „uwięzienia" w ekosystemie</li>
+            </ul>
+          </section>
+          <section>
+            <h2>Najważniejsze komendy Nx</h2>
+            <pre><code class="language-bash" data-trim>
+# utworzenie workspace z preset Angular + Module Federation
+npx create-nx-workspace@latest infoprojekt-mf --preset=apps
+
+# generowanie host + remoty (Module Federation)
+nx g @nx/angular:host shell --remotes=flights,cart,employees --ssr=false
+nx g @nx/angular:remote flights --host=shell
+nx g @nx/angular:remote employees --host=shell
+
+# biblioteki współdzielone
+nx g @nx/js:lib contracts        # DTO / kontrakty typów
+nx g @nx/js:lib event-bus        # komunikacja
+nx g @nx/angular:lib tim-ui      # design system
+
+# uruchamianie
+nx serve shell                   # host + remoty razem
+nx run-many -t serve -p backend cart flights employees shell
+nx graph                         # wizualizacja zależności
+            </code></pre>
+            <aside class="notes">
+              Generator @nx/angular:host od razu konfiguruje module-federation.config.ts, webpack.config.ts
+              i routing do remotów – to oszczędza grupie ręcznej konfiguracji Webpacka (ich słaba strona wg ankiety).
+            </aside>
+          </section>
+        </section>
+
+        <!-- ===== ĆWICZENIA DZIEŃ 1 ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#1b5e20">
+            <h1>Ćwiczenia – Dzień 1 <span class="tag exercise">ciąg 1/2</span></h1>
+            <p class="muted">Budujemy aplikację „InfoProjekt" – biuro podróży / HR</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 1 – Architektura bez Nx</h2>
+            <ul class="small">
+              <li>Każdy MF to <strong>osobna apka Angular CLI</strong>: <code>shell</code>, <code>flights</code>, <code>cart</code>, <code>user</code>, <code>backend</code></li>
+              <li>MF dokłada się przez <code>webpack.config.js</code> + <code>main.ts → bootstrap.ts</code> (async bootstrap)</li>
+              <li>Uruchom monolit <code>spa</code> (:4200) – punkt wyjścia do dekompozycji</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: wszystkie apki startują; rozumiesz, czemu bootstrap jest asynchroniczny.</p>
+            <p class="smaller nx">↔ Nx: tu robisz <code>create-nx-workspace</code> + generatory (graf, monorepo).</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 2 – Remote wystawia moduł (<code>exposes</code>)</h2>
+            <ul class="small">
+              <li>W <code>flights/webpack.config.js</code> uzupełnij <code>exposes: { './Module': '...flights.module.ts' }</code></li>
+              <li>Uruchom flights (:4203) i otwórz <code>http://localhost:4203/remoteEntry.js</code></li>
+            </ul>
+            <p class="smaller dod">✅ DoD: <code>remoteEntry.js</code> serwuje wystawiony moduł <code>./Module</code>.</p>
+            <p class="smaller nx">↔ Nx: generator robi to sam (<code>module-federation.config.ts</code> → <code>exposes</code>).</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 3 – Backend (BFF) + DTO</h2>
+            <ul class="small">
+              <li>Backend NestJS (:3002) wystawia <code>GET /api/flights</code>, Swagger <code>/swagger</code></li>
+              <li>Po stronie frontu typ <code>Flight</code> (<code>id, name, description, price</code>)</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: <code>GET /api/flights</code> zwraca listę; znasz kształt <code>Flight</code>.</p>
+            <p class="smaller nx">↔ Nx: <code>nx g @nx/nest:app backend</code> + DTO od razu w <code>libs/contracts</code>.</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 4 – Remote przez routing (statycznie)</h2>
+            <ul class="small">
+              <li>Odkomentuj <code>remotes:</code> w <code>shell/webpack.config.js</code> (adresy na sztywno)</li>
+              <li>W <code>app.routes.ts</code>: <code>loadChildren: () =&gt; import('flights/Module').then(m =&gt; m.FlightsModule)</code></li>
+              <li>Bez manifestu! (manifest dochodzi dopiero w Ćw. 11)</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: <code>/flights</code> lazy-ładuje remote (Network) i renderuje trasę.</p>
+            <p class="smaller nx">↔ Nx: <code>loadChildren: import('flights/Routes')</code>.</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 5 – Lista lotów z BFF</h2>
+            <ul class="small">
+              <li>Serwis w <code>flights</code> pobiera dane (<code>HttpClient</code>), typowany przez <code>Flight</code></li>
+              <li>Wyświetl listę lotów (zero <code>any</code>)</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: lista renderuje się z danych backendu, w pełni otypowana. <strong>Koniec dnia 1.</strong></p>
+            <aside class="notes">
+              Jeśli ktoś nie nadąża – udostępnij commit/tag wzorcowy z info-mf po Ćw. 5, żeby dzień 2
+              wszyscy zaczynali z tego samego miejsca.
+            </aside>
+          </section>
+        </section>
+
+        <!-- ======================================================================= -->
+        <!-- DZIEŃ 2 -->
+        <!-- ======================================================================= -->
+        <section class="section-divider" data-background-color="#3e2723">
+          <h1>Dzień 2 <span class="tag day2">implementacja</span></h1>
+          <h3>Komunikacja, kontrakty, produkcja</h3>
+        </section>
+
+        <!-- ===== REMOTE JAKO KOMPONENT ===== -->
+        <section>
+          <section>
+            <h2>Dwa sposoby ładowania remota</h2>
+            <div class="cols small">
+              <div>
+                <h3>A) Przez routing</h3>
+                <p class="smaller">Remote wystawia <code>./Routes</code>, host montuje przez <code>loadChildren</code>. Cała sekcja UI = remote.</p>
+              </div>
+              <div>
+                <h3>B) Jako komponent</h3>
+                <p class="smaller">Remote wystawia <code>./Component</code>, host osadza go <em>w swoim</em> widoku przez <code>NgComponentOutlet</code>. Drobnoziarniste osadzanie.</p>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <h2>A) Remote przez routing</h2>
+            <pre><code class="language-typescript" data-trim data-line-numbers="1-7|9-14">
+// flights/module-federation.config.ts  (REMOTE)
+import { ModuleFederationConfig } from '@nx/module-federation';
+const config: ModuleFederationConfig = {
+  name: 'flights',
+  exposes: { './Routes': 'apps/flights/src/app/remote-entry/entry.routes.ts' },
+};
+export default config;
+
+// shell/src/app/app.routes.ts  (HOST)
+export const appRoutes: Route[] = [
+  { path: 'flights',
+    loadChildren: () => import('flights/Routes').then((m) => m!.remoteRoutes) },
+  { path: '', component: NxWelcome },
+];
+            </code></pre>
+            <aside class="notes">
+              Dla React-owca: <code>import('flights/Routes')</code> to dokładnie ten sam mechanizm co dynamiczny
+              import remota w Webpack MF w React. Różnica: w Angularze eksportujemy tablicę <code>Route[]</code>,
+              a nie komponent-router. <code>loadChildren</code> = odpowiednik lazy route w React Router.
+            </aside>
+          </section>
+
+          <section>
+            <h2>B) Remote jako komponent</h2>
+            <pre><code class="language-typescript" data-trim data-line-numbers="1-5|7-23">
+// employees/module-federation.config.ts  (REMOTE)
+const config: ModuleFederationConfig = {
+  name: 'employees',
+  exposes: { './EmployeesList': 'apps/employees/src/app/remote-entry/employees-list.component.ts' },
+};
+
+// shell/src/app/app.ts  (HOST) – osadzenie komponentu remota
+@Component({
+  imports: [RouterModule, NgComponentOutlet],
+  templateUrl: './app.html',
+})
+export class App {
+  employeeList = signal&lt;Type&lt;unknown&gt; | null&gt;(null);
+  constructor() { this.loadEmployeeList(); }
+
+  private async loadEmployeeList() {
+    try {
+      const m = await import('employees/EmployeesList');
+      this.employeeList.set(m.EmployeesListComponent);
+    } catch (e) { console.error('Remote employees down', e); }   // ← izolacja awarii
+  }
+}
+// app.html:  &lt;ng-container *ngComponentOutlet="employeeList()"&gt;&lt;/ng-container&gt;
+            </code></pre>
+            <aside class="notes">
+              React-owy odpowiednik: <code>React.lazy(() =&gt; import('employees/EmployeesList'))</code> + Suspense.
+              Tu rolę Suspense pełni signal + warunkowy *ngComponentOutlet, a try/catch = error boundary (pryncypium izolacji awarii).
+            </aside>
+          </section>
+        </section>
+
+        <!-- ===== KONTRAKTY TYPÓW ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#123">
+            <h1>Kontrakty typów między MF</h1>
+            <p class="muted">temat wprost wskazany w ankiecie</p>
+          </section>
+          <section>
+            <h2>Problem</h2>
+            <p class="small">Jak utrzymać spójne kontrakty typów między osobnymi frontendami? Jak uniknąć <code>any</code> przy ładowaniu remotów?</p>
+            <ul class="small">
+              <li>Współdzielona biblioteka <code>contracts</code> z DTO/interfejsami</li>
+              <li>Importowana zarówno przez backend (NestJS), jak i remoty/host</li>
+              <li>Jedno źródło prawdy dla kształtu danych</li>
+            </ul>
+          </section>
+          <section>
+            <h2>libs/contracts</h2>
+            <pre><code class="language-typescript" data-trim>
+// libs/contracts/src/flight.dto.ts
+export interface FlightDto {
+  id: number; name: string; description: string; price: number;
+}
+// libs/contracts/src/employee.dto.ts
+export interface EmployeeDto {
+  id: number; firstName: string; lastName: string; salary: number;
+}
+// użycie w serwisie remota:
+getEmployees(): Observable&lt;EmployeeDto[]&gt; {
+  return this.http.get&lt;EmployeeDto[]&gt;(`${API_BASE_URL}/employees`);
+}
+            </code></pre>
+            <p class="smaller muted">Typy remotów: Nx generuje deklaracje (DTS) dla <code>import('employees/...')</code> – można włączyć <code>dts: true</code> w <code>withModuleFederation</code>.</p>
+          </section>
+        </section>
+
+        <!-- ===== KOMUNIKACJA / EVENT BUS ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#123">
+            <h1>Komunikacja między mikrofrontendami</h1>
+          </section>
+          <section>
+            <h2>Zasada: komunikacja przez zdarzenia</h2>
+            <p class="small">MF <strong>nie wywołuje funkcji</strong> innego MF. Publikuje zdarzenie, inne MF subskrybują. Loose coupling.</p>
+            <p class="small">Warianty:</p>
+            <ul class="small">
+              <li>Współdzielony serwis (RxJS <code>Subject</code>) – w obrębie jednej instancji Angulara (shared singleton)</li>
+              <li><code>CustomEvent</code> na <code>window</code> – uniezależnia od współdzielenia instancji (działa też cross-framework)</li>
+              <li>Globalny store (NgRx / signal store) jako shared</li>
+            </ul>
+          </section>
+          <section>
+            <h2>Event-bus (RxJS + CustomEvent)</h2>
+            <pre><code class="language-typescript" data-trim data-line-numbers="1-12|14-26">
+export type InfoEvent =
+  | { type: 'EMPLOYEE_SELECTED'; payload: { employeeId: number } }
+  | { type: 'EMPLOYEE_REMOVED'; payload: { employeeId: number } }
+  | { type: 'EMPLOYEE_FIRE_ALL' };
+
+@Injectable({ providedIn: 'root' })
+export class EventBusService {
+  private infoEvents$ = new Subject&lt;InfoEvent&gt;();
+  events$ = this.infoEvents$.asObservable();
+
+  constructor() {
+    window.addEventListener('info-event',
+      (e: any) =&gt; this.emit(e.detail));      // odbiór z window
+  }
+  emit(ev: InfoEvent) { this.infoEvents$.next(ev); }
+
+  selectEmployee(id: number) {
+    const ev: InfoEvent = { type: 'EMPLOYEE_SELECTED', payload: { employeeId: id } };
+    this.emit(ev);
+    this.broadcast(ev);
+  }
+  private broadcast(ev: InfoEvent) {
+    window.dispatchEvent(new CustomEvent('info-event', { detail: ev }));  // rozgłoszenie
+  }
+}
+            </code></pre>
+            <aside class="notes">
+              React-owy odpowiednik: mały event emitter / mitt + window CustomEvent. Tu używamy RxJS Subject (znany grupie).
+              Kluczowa myśl: typ InfoEvent (discriminated union) to też kontrakt – współdziel go w libs.
+            </aside>
+          </section>
+          <section>
+            <h2>Wzorzec lista → detale (ćwiczenie)</h2>
+            <pre><code class="language-text" data-trim>
+   ┌──────────────────── shell ────────────────────┐
+   │  Details (panel)            Employees List (MF)│
+   │  pokazuje "Empl2"   ◀────   • empl1            │
+   │                             • empl2  (klik)    │
+   │                             • empl3            │
+   └────────────────────────────────────────────────┘
+   klik w liście (remote) → EMPLOYEE_SELECTED → panel detali (shell) reaguje
+            </code></pre>
+          </section>
+        </section>
+
+        <!-- ===== SHARED DEPS ===== -->
+        <section>
+          <section>
+            <h2>Współdzielone zależności i wersjonowanie</h2>
+            <ul class="small">
+              <li><code>shared</code> w Module Federation – Angular, RxJS jako <strong>singletony</strong></li>
+              <li>Niezgodność wersji → ostrzeżenia / podwójne ładowanie / błędy DI</li>
+              <li><code>singleton: true</code> + <code>strictVersion</code> dla rdzenia Angulara</li>
+              <li>Nx zarządza <code>shared</code> automatycznie na podstawie <code>package.json</code></li>
+            </ul>
+            <pre><code class="language-typescript" data-trim>
+// withModuleFederation pozwala nadpisać shared:
+export default withModuleFederation(config, { dts: false });
+// (Nx domyślnie dzieli @angular/*, rxjs jako singletony)
+            </code></pre>
+            <aside class="notes">
+              To częsty ból w MF: dwie wersje Angulara → "NG0203 inject() out of context" itp.
+              Reguła: rdzeń frameworka zawsze singleton, strictVersion, jedna wersja w monorepo (Nx to wymusza).
+            </aside>
+          </section>
+        </section>
+
+        <!-- ===== DYNAMICZNY MANIFEST ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#0b3d4f">
+            <h1>Federacja dynamiczna</h1>
+            <p class="muted">manifest + środowiska + deployment</p>
+          </section>
+          <section>
+            <h2>Statyczna vs dynamiczna federacja</h2>
+            <div class="cols small">
+              <div><h3>Statyczna</h3><p class="smaller">URL remotów zapisane w buildzie. Zmiana = rebuild hosta.</p></div>
+              <div><h3>Dynamiczna</h3><p class="smaller">URL remotów w <strong>manifeście</strong> ładowanym w runtime. Ten sam build hosta działa na dev/stage/prod.</p></div>
+            </div>
+          </section>
+          <section>
+            <h2>Manifest + setRemoteDefinitions</h2>
+            <pre><code class="language-typescript" data-trim data-line-numbers="1-7|9-14">
+// shell/public/federation-manifest.json
+{ "flights": "http://localhost:4201",
+  "cart":    "http://localhost:4202",
+  "employees":"http://localhost:4203" }
+
+// shell/src/main.ts – bootstrap po wczytaniu manifestu
+import { setRemoteDefinitions } from '@nx/angular/mf';
+
+fetch('/federation-manifest.json')
+  .then((res) => res.json())
+  .then((defs) => setRemoteDefinitions(defs))
+  .then(() => import('./bootstrap').catch(console.error));
+            </code></pre>
+          </section>
+          <section>
+            <h2>Wybór manifestu per środowisko</h2>
+            <pre><code class="language-typescript" data-trim>
+// Step 1: webpack czyta zmienną env i przekazuje do frontu (NX_PUBLIC_TARGET_ENV)
+// Step 2: wybór pliku manifestu wg środowiska
+const env = process.env['NX_PUBLIC_TARGET_ENV'] ?? 'local';
+const manifestFile = `/federation-manifest.${env}.json`;
+// federation-manifest.local.json | .staging.json | .production.json
+
+// Step 3 (opcjonalnie): walidacja manifestu przez Zod
+const schema = z.record(z.string().url());
+const defs = schema.parse(await (await fetch(manifestFile)).json());
+setRemoteDefinitions(defs);
+            </code></pre>
+            <p class="smaller muted">Produkcyjny manifest wskazuje na wdrożone remoty (np. Railway): <code>https://flights-mf-production.up.railway.app</code></p>
+            <aside class="notes">
+              To są dokładnie kroki Step 0–3 z komentarzy w repo wzorcowym (main.ts). Ćwiczenie polega na
+              zaimplementowaniu ich po kolei. Zod adresuje pytanie z ankiety o walidację env i unikanie any.
+            </aside>
+          </section>
+          <section>
+            <h2>Deployment</h2>
+            <ul class="small">
+              <li>Każdy remote + host = osobny artefakt / osobny deployment (niezależność!)</li>
+              <li>Konteneryzacja (Docker), platformy typu Railway/Netlify/Cloud</li>
+              <li>Host zna remoty tylko przez manifest → remote można wdrożyć bez redeployu hosta</li>
+              <li>CORS i nagłówki dla <code>remoteEntry</code></li>
+            </ul>
+          </section>
+        </section>
+
+        <!-- ===== DESIGN SYSTEM ===== -->
+        <section>
+          <section>
+            <h2>Design system jako biblioteka</h2>
+            <ul class="small">
+              <li>Pryncypium: nie sprzęgaj zespołów współdzielonym kodem – wyjątek to <strong>design system</strong></li>
+              <li>Biblioteka komponentów (<code>tim-ui</code>) + <strong>Storybook</strong> jako żywa dokumentacja</li>
+              <li>Wspólne modale (<code>tim-modals</code>), spójny look bez sprzęgania logiki domen</li>
+            </ul>
+            <pre><code class="language-typescript" data-trim>
+// libs/tim-ui/src/button/button.component.ts → @info-mf-nx/tim-ui
+// użycie w shellu:
+import { ButtonComponent } from '@info-mf-nx/tim-ui';
+import { TimModals } from '@tim-modals';
+            </code></pre>
+            <p class="smaller muted">Storybook: <code>nx storybook tim-ui</code></p>
+          </section>
+        </section>
+
+        <!-- ===== ĆWICZENIA DZIEŃ 2 ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#1b5e20">
+            <h1>Ćwiczenia – Dzień 2 <span class="tag exercise">ciąg 2/2</span></h1>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 6 – Remote jako komponent</h2>
+            <ul class="small">
+              <li>W <code>cart</code> wystaw komponent <code>./CartInfo</code> (nie trasę)</li>
+              <li>W shellu (<code>home.component</code>) osadź go: <code>import('cart/CartInfo')</code> + <code>NgComponentOutlet</code> + signal</li>
+              <li>Obuduj w try/catch (izolacja awarii) – fallback zamiast crasha</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: komponent z cart renderuje się w layoucie shella; gdy remote padnie – komunikat.</p>
+            <p class="smaller nx">↔ Nx: to samo, ale wzorzec używa <code>employees/EmployeesList</code>.</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 7 – Kontrakty typów (koniec z <code>any</code>)</h2>
+            <ul class="small">
+              <li>Problem: <code>Flight</code> jest dziś zduplikowany w 3 miejscach (backend, flights, shell)</li>
+              <li>Skonsoliduj do <strong>jednego źródła</strong> (folder/paczka współdzielona)</li>
+              <li>Otypuj <code>import('cart/CartInfo')</code> w <code>decl.d.ts</code> – żeby host nie dostawał <code>any</code></li>
+            </ul>
+            <p class="smaller dod">✅ DoD: jeden typ; zmiana pola → compile error po obu stronach.</p>
+            <p class="smaller nx">↔ Nx: monorepo daje to „za darmo" – <code>libs/contracts</code> + <code>dts: true</code>.</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 8 – Komunikacja między MF (zdarzenia)</h2>
+            <ul class="small">
+              <li>Granicę MF przekracza <code>window.postMessage</code> / <code>CustomEvent</code></li>
+              <li>Zbuduj mały <strong>otypowany helper</strong> (typ zdarzenia = discriminated union – też kontrakt!)</li>
+              <li>Klik na liście (remote) → zdarzenie → reakcja w shellu</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: akcja w remote aktualizuje shell bez bezpośredniego wywołania; zdarzenie otypowane.</p>
+            <p class="smaller nx">↔ Nx: gotowa biblioteka <code>libs/event-bus</code> (RxJS Subject + CustomEvent).</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 9 – Dodawanie do koszyka</h2>
+            <ul class="small">
+              <li>W <code>flights</code> przycisk „rezerwuj" emituje <code>postMessage({ type:'ADD_FLIGHT' })</code></li>
+              <li>W shellu <code>cart.service</code> nasłuchuje (<code>addEventListener</code>) i aktualizuje signal koszyka</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: klik w remote flights → licznik koszyka w shellu rośnie.</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 10 – MF User: login + propagacja</h2>
+            <ul class="small">
+              <li><code>user</code> wystawia <code>./LoginForm</code>; shell osadza go (jak Ćw. 6) – login <code>admin/admin</code></li>
+              <li><strong>Dobuduj:</strong> po logowaniu emituj <code>USER_LOGGED_IN</code> → shell odświeża navbar; logout → <code>USER_LOGGED_OUT</code></li>
+            </ul>
+            <p class="smaller dod">✅ DoD: navbar shella reaguje na login/logout (bez sprzężenia user↔shell).</p>
+            <p class="smaller nx">↔ Nx: apki <code>user</code> nie ma we wzorcu Nx – tworzy się ją generatorem.</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 11 – Refaktor na manifest dynamiczny</h2>
+            <ul class="small">
+              <li>Dodaj <code>loadManifest('/mf.manifest.json')</code> w <code>main.ts</code>; zakomentuj <code>remotes:</code> z Ćw. 4</li>
+              <li>Zamień import statyczny na <code>loadRemoteModule({ type:'manifest', ... })</code></li>
+              <li>Multi-env: <code>mf.manifest.{staging,prod}.json</code>; (opc.) walidacja Zod</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: ten sam build działa na 2 manifestach; zły manifest → czytelny błąd.</p>
+            <p class="smaller nx">↔ Nx: <code>setRemoteDefinitions</code> + <code>federation-manifest*.json</code>.</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 12 – Design system + deploy</h2>
+            <ul class="small">
+              <li>Wydziel mały wspólny komponent (np. <code>button</code>) do paczki/folderu i użyj w shellu i remotach</li>
+              <li>(Opcjonalnie) zbuduj i wdróż remoty + host; podmień manifest produkcyjny</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: ten sam komponent UI w wielu MF; (opc.) działający deploy.</p>
+            <p class="smaller nx">↔ Nx: <code>libs/tim-ui</code> + Storybook (<code>nx storybook</code>).</p>
+          </section>
+        </section>
+
+        <!-- ===== PODSUMOWANIE / CO DALEJ ===== -->
+        <section>
+          <section>
+            <h2>Inne techniki integracji</h2>
+            <div class="cols small">
+              <div><h3>iframe + postMessage</h3><p class="smaller">Pełna izolacja, słaba integracja UX.</p></div>
+              <div><h3>Web Components</h3><p class="smaller">Custom elements jako granica MF (atrybuty, bootstrap, remoteEntry).</p></div>
+              <div><h3>Module Federation</h3><p class="smaller">Najlepsza integracja + shared deps. Nasza ścieżka.</p></div>
+            </div>
+          </section>
+          <section>
+            <h2>Co dalej: Native Federation</h2>
+            <ul class="small">
+              <li><code>@angular-architects/native-federation</code> – federacja na <strong>esbuild</strong> (Angular 17+)</li>
+              <li>Niezależna od bundlera (import maps), zgodna z nowym build pipeline Angulara</li>
+              <li>Te same pojęcia: host/remote, exposes, shared, manifest</li>
+              <li>Kierunek rozwoju dla projektów greenfield na nowym Angularze</li>
+            </ul>
+            <aside class="notes">
+              Zostawiamy jako „co dalej" – trzon szkolenia to Module Federation (Nx + Webpack), bo to pokrywa
+              Enterprise Angular i działające repo wzorcowe. Native Federation = świadomy następny krok.
+            </aside>
+          </section>
+          <section data-background-gradient="linear-gradient(to bottom, #0b3d4f, #04222e)">
+            <h2>Podsumowanie</h2>
+            <ul class="small">
+              <li>MF to decyzja <strong>strategiczna</strong> – korzyści muszą przewyższać koszty</li>
+              <li>6 pryncypiów: domena, automatyzacja, decentralizacja, niezależne wdrożenia, izolacja awarii, observability</li>
+              <li>Module Federation: host/remote, exposes/remotes/shared, manifest dynamiczny</li>
+              <li>Komunikacja przez zdarzenia, kontrakty w bibliotekach, design system</li>
+              <li>Nx scala to w spójne monorepo z generatorami i grafem</li>
+            </ul>
+            <p class="lead">Dziękuję! Pytania?</p>
+          </section>
+        </section>
+
+      </div>
+    </div>
+
+    <script src="vendor/reveal/dist/reveal.js"></script>
+    <script src="vendor/reveal/plugin/highlight/highlight.js"></script>
+    <script src="vendor/reveal/plugin/notes/notes.js"></script>
+    <script src="vendor/reveal/plugin/markdown/markdown.js"></script>
+    <script>
+      // Checkpointy ćwiczeń: bullety odsłaniane kolejno (strzałka w prawo).
+      // Robione przed initialize, żeby reveal rozpoznał fragmenty.
+      // tylko <ul> w checkpointach (slajd "Plan ćwiczeń" używa <ol> – zostaje w całości)
+      document
+        .querySelectorAll('.reveal .slides section.checkpoint ul li')
+        .forEach((li) => li.classList.add('fragment'));
+
+      Reveal.initialize({
+        hash: true,
+        slideNumber: 'c/t',
+        transition: 'slide',
+        plugins: [RevealHighlight, RevealNotes, RevealMarkdown],
+      });
+    </script>
+  </body>
+</html>

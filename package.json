@@ -1,0 +1,13 @@
+{
+  "name": "szkolenie-angular-mf-slajdy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Slajdy (reveal.js) – Architektura Mikrofrontendów w Angularze. reveal.js jest zwendorowany lokalnie w vendor/reveal/ (działa offline).",
+  "scripts": {
+    "start": "http-server . -p 8000 -c-1 -o",
+    "serve": "http-server . -p 8000 -c-1"
+  },
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  }
+}
