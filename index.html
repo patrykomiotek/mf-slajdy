@@ -1003,6 +1003,257 @@ import { TimModals } from '@tim-modals';
           </section>
         </section>
 
+        <!-- ======================================================================= -->
+        <!-- DZIEŃ ROZSZERZONY – TEMATY ZAAWANSOWANE (Ćw. 13–18) -->
+        <!-- ======================================================================= -->
+        <section class="section-divider" data-background-color="#3e2723">
+          <h1>Tematy zaawansowane <span class="tag day2">dzień rozszerzony</span></h1>
+          <h3>CSS · routing w MF · odporność · manifesty · nawigacja · sesje · granice</h3>
+          <aside class="notes">
+            Te tematy wyszły wprost z pytań grupy. Ćwiczymy je w monorepo Nx
+            <code>luxmf-nx-base/</code> (starterów z Dnia 1–2 nie ruszamy). Rozwiązania:
+            <code>prowadzacy/rozwiazania-rozszerzone.md</code>.
+          </aside>
+        </section>
+
+        <section>
+          <section>
+            <h2>6 pytań z warsztatu → 6 ćwiczeń</h2>
+            <ul class="small">
+              <li><strong>13</strong> CSS + routing pojedynczego MF (brakujący <code>&lt;router-outlet&gt;</code>)</li>
+              <li><strong>14</strong> Awaria shella – backup w tle (infra vs kod)</li>
+              <li><strong>15</strong> Manifesty + dynamiczne manifesty (pogłębienie)</li>
+              <li><strong>16</strong> Linki w komponencie MF: routing wprost vs <code>route-change-requested</code></li>
+              <li><strong>17</strong> Sesje – wygaszanie po upływie czasu</li>
+              <li><strong>18</strong> ESLint – granice importów między MF</li>
+            </ul>
+            <p class="smaller muted">Starter: <code>luxmf-nx-base/</code> · kotwice <code>=== ĆWICZENIE N ===</code>.</p>
+          </section>
+
+          <!-- Ćw. 13 -->
+          <section>
+            <h2>13 · Routing wewnątrz MF (własny outlet)</h2>
+            <p class="smaller">Remote dostaje powłokę z <code>&lt;router-outlet&gt;</code>; trasy stają się jej <code>children</code> – detale renderują się <em>wewnątrz</em> MF, nie w hoście.</p>
+            <pre><code class="language-typescript" data-trim data-line-numbers="1-9|11-22">
+// flights/remote-entry/entry.ts – RemoteEntry jako LAYOUT
+@Component({
+  imports: [RouterModule],
+  template: `
+    &lt;nav class="flights-nav"&gt;
+      &lt;a routerLink="list" routerLinkActive="active"&gt;Lista&lt;/a&gt;
+      &lt;a routerLink="search" routerLinkActive="active"&gt;Szukaj&lt;/a&gt;
+    &lt;/nav&gt;
+    &lt;router-outlet /&gt;`,
+})
+export class RemoteEntry {}
+
+// entry.routes.ts – trasy jako children powłoki
+export const remoteRoutes: Route[] = [{
+  path: '', component: RemoteEntry, children: [
+    { path: '', pathMatch: 'full', redirectTo: 'list' },
+    { path: 'list', component: FlightsListComponent },
+    { path: 'search', component: FlightsSearchComponent },
+    { path: ':flightId', loadComponent: () => import('./flight-details.component')
+        .then(m => m.FlightDetailsComponent) },
+  ],
+}];
+            </code></pre>
+            <aside class="notes">
+              „Brakuje outletu” = remote bez własnej powłoki montuje się w outlecie shella.
+              CSS: <code>ViewEncapsulation</code> Emulated (domyślnie) izoluje style komponentu;
+              ShadowDom = pełna izolacja; None = wyciek (świadomie, np. tokeny). Globalny CSS remota prefiksuj.
+            </aside>
+          </section>
+
+          <!-- Ćw. 14 -->
+          <section>
+            <h2>14 · Awaria shella – backup w tle</h2>
+            <div class="cols small">
+              <div>
+                <h3>Host (shell)</h3>
+                <p class="smaller">Backup robi <strong>infra</strong>: repliki za LB, health-check, auto-restart (k8s, blue-green). W kodzie: globalny <code>ErrorHandler</code> + ekran „spróbuj ponownie”.</p>
+              </div>
+              <div>
+                <h3>Remote</h3>
+                <p class="smaller">Backup robi <strong>kod hosta</strong>: padnięty <code>remoteEntry</code> → backupowe źródło → fallback UI. Rozszerzenie <code>try/catch</code> z Ćw. 6.</p>
+              </div>
+            </div>
+            <pre><code class="language-typescript" data-trim data-line-numbers="1-6|8-11">
+const m = await loadRemoteWithFallback([
+  () =&gt; import('employees/EmployeesList'),       // primary
+  () =&gt; loadFromManifestUrl('employees', './EmployeesList'), // backup (Ćw. 15)
+]);
+this.employeeList.set(m.EmployeesListComponent);
+
+// catch:
+this.employeeList.set(EmployeesUnavailableComponent); // shell NIE pada,
+//                                                       tylko ten kafelek
+            </code></pre>
+            <aside class="notes">
+              Najczęstsze nieporozumienie: „backup shella” to NIE drugi shell w przeglądarce, tylko
+              redundancja na poziomie wdrożenia. W aplikacji dbamy o to, by awaria JEDNEGO remota nie kładła hosta.
+            </aside>
+          </section>
+
+          <!-- Ćw. 15 -->
+          <section>
+            <h2>15 · Manifesty dynamiczne (pogłębienie)</h2>
+            <ul class="small">
+              <li>Dodaj remote <strong>bez rebuildu hosta</strong> – wpis w <code>federation-manifest.&lt;env&gt;.json</code></li>
+              <li>Wybór środowiska po <code>location.hostname</code> (gdy brak <code>NX_PUBLIC_TARGET_ENV</code>)</li>
+              <li>Manifest z <strong>backupem</strong> (spina się z Ćw. 14) + walidacja <strong>Zod</strong></li>
+            </ul>
+            <pre><code class="language-typescript" data-trim data-line-numbers="1-3|5-9">
+const defs = await fetchManifest(`/federation-manifest.${env}.json`)
+  .catch(() =&gt; fetchManifest('/federation-manifest.backup.json'));
+setRemoteDefinitions(ManifestSchema.parse(defs)); // Zod: zły manifest → czytelny błąd
+
+// ten sam BUILD hosta:
+//   localhost     → manifest.local
+//   *.staging.*   → manifest.staging
+//   prod          → manifest.production
+            </code></pre>
+            <aside class="notes">
+              Ćw. 11 wprowadza dynamiczny bootstrap; tu pokazujemy, po co on jest: jeden artefakt hosta,
+              różne źródła remotów per środowisko i runtime, plus odporność (backup) i walidacja.
+            </aside>
+          </section>
+
+          <!-- Ćw. 16 -->
+          <section>
+            <h2>16 · Linki w MF: wprost vs zdarzenie</h2>
+            <p class="smaller">Wewnątrz jednego MF – <code>RouterLink</code> OK. Przez granicę MF – remote tylko <strong>prosi</strong> o nawigację, host ją wykonuje (nie zna tras hosta).</p>
+            <pre><code class="language-typescript" data-trim data-line-numbers="1-4|6-10">
+// REMOTE: zamiast [routerLink]="['/flights', id]" (twarda ścieżka hosta)
+requestDetails(id: number) {
+  this.bus.requestRouteChange(['/flights', id]); // ROUTE_CHANGE_REQUESTED
+}
+
+// HOST (shell/app.ts): właściciel routingu wykonuje intencję
+this.bus.events$
+  .pipe(filter(e =&gt; e.type === 'ROUTE_CHANGE_REQUESTED'))
+  .subscribe(e =&gt; this.router.navigate(e.payload.commands));
+            </code></pre>
+            <aside class="notes">
+              Pointa: link wprost sprzęga remote ze strukturą tras hosta. Zdarzenie (otypowane,
+              discriminated union) zostawia hostowi kontrolę nad routingiem – host może zmienić ścieżki
+              bez ruszania remota. Buduje na event-busie z Ćw. 8.
+            </aside>
+          </section>
+
+          <!-- Ćw. 17 -->
+          <section>
+            <h2>17 · Sesje – wygaszanie po czasie</h2>
+            <p class="smaller"><code>sessionStorage</code> (ginie z kartą) + <code>expiresAt</code> + timer. Po TTL: wyloguj i rozgłoś <code>SESSION_EXPIRED</code> do MF.</p>
+            <pre><code class="language-typescript" data-trim data-line-numbers="1-5|7-11">
+login(username: string) {
+  const s = { username, expiresAt: Date.now() + TTL };
+  sessionStorage.setItem(KEY, JSON.stringify(s));
+  this.armExpiryTimer(s.expiresAt);            // setTimeout(expire, msLeft)
+}
+
+private expire() {
+  this.clear();                                // czyść sessionStorage + stan
+  this.bus.broadCastInfoEvents({ type: 'SESSION_EXPIRED' });
+}
+// shell reaguje: toast „Sesja wygasła” + navigate(['/login'])
+            </code></pre>
+            <aside class="notes">
+              Na żywo ustaw TTL na ~15 s, by zobaczyć auto-logout. localStorage przeżywa kartę,
+              sessionStorage nie. Produkcyjnie token w httpOnly cookie; tu pokazujemy mechanikę wygaszania
+              i propagacji do innych MF. (Opc.) sliding expiration na aktywności.
+            </aside>
+          </section>
+
+          <!-- Ćw. 18 -->
+          <section>
+            <h2>18 · ESLint – granice importów</h2>
+            <p class="smaller">MF nie sięgają do swoich wnętrz – tylko przez kontrakty. W Nx: tagi + <code>@nx/enforce-module-boundaries</code>.</p>
+            <pre><code class="language-javascript" data-trim data-line-numbers="1-3|5-9">
+// project.json (każdy projekt)
+// flights:   tags: ["type:app", "scope:flights"]
+// contracts: tags: ["type:lib", "scope:shared"]
+
+// eslint.config.mjs → depConstraints
+{ sourceTag: 'type:app',      onlyDependOnLibsWithTags: ['type:lib', 'type:ui'] },
+{ sourceTag: 'scope:flights', onlyDependOnLibsWithTags: ['scope:flights', 'scope:shared'] },
+// nx lint flights → błąd, gdy flights importuje z cart
+            </code></pre>
+            <aside class="notes">
+              Granica jako wykonalna umowa zespołów. W Nx „za darmo” z grafu; bez Nx ten sam efekt przez
+              <code>import/no-restricted-paths</code> / <code>no-restricted-imports</code> z wzorcami ścieżek.
+              <code>nx graph</code> pokazuje granice wizualnie.
+            </aside>
+          </section>
+        </section>
+
+        <!-- ===== ĆWICZENIA – TEMATY ZAAWANSOWANE (CHECKPOINTY) ===== -->
+        <section>
+          <section class="section-divider" data-background-color="#1b5e20">
+            <h1>Ćwiczenia – tematy zaawansowane <span class="tag exercise">13–18</span></h1>
+            <h3 class="smaller">starter: <code>luxmf-nx-base/</code></h3>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 13 – CSS + routing w MF (outlet)</h2>
+            <ul class="small">
+              <li>Przerób <code>RemoteEntry</code> na layout z <code>&lt;router-outlet&gt;</code> + podnawigacją; trasy jako <code>children</code></li>
+              <li>CSS: style w komponencie (enkapsulacja), globalny CSS prefiksuj per-MF, wspólne = tokeny CSS</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: flights działa standalone (:4201) i embedded; style MF się nie psują.</p>
+            <p class="smaller nx">📄 <code>apps/flights/.../entry.ts</code>, <code>entry.routes.ts</code>, <code>styles.css</code></p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 14 – Izolacja awarii + backup</h2>
+            <ul class="small">
+              <li>Backup hosta = infra (repliki, health-check); backup remota = kod (<code>loadRemoteWithFallback</code>)</li>
+              <li>Padnięty remote → fallback UI, nie crash całego shella</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: <code>Ctrl-C</code> na remote → komunikat zastępczy, shell żyje.</p>
+            <p class="smaller nx">📄 <code>apps/shell/.../shared/load-remote-with-fallback.ts</code>, <code>app.ts</code></p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 15 – Manifesty dynamiczne (pogłębienie)</h2>
+            <ul class="small">
+              <li>Dodaj remote bez rebuildu hosta; wybór env po hoście; backup manifestu; walidacja Zod</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: ten sam build na ≥2 manifestach; padnięty primary → backup.</p>
+            <p class="smaller nx">📄 <code>apps/shell/src/main.ts</code>, <code>public/federation-manifest.*</code> · wymaga Ćw. 11</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 16 – Nawigacja MF (event vs link)</h2>
+            <ul class="small">
+              <li>W granicy MF – <code>RouterLink</code>; przez granicę – <code>ROUTE_CHANGE_REQUESTED</code>, host nawiguje</li>
+              <li>Rozszerz <code>EventBusService</code> o <code>requestRouteChange</code>; subskrypcja w shellu</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: remote nawiguje przez shell bez znajomości tras hosta.</p>
+            <p class="smaller nx">📄 <code>libs/event-bus</code>, <code>flights-list</code>, <code>shell/app.ts</code> · buduje na Ćw. 8</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 17 – Sesje + wygaszanie po czasie</h2>
+            <ul class="small">
+              <li><code>sessionStorage</code> + <code>expiresAt</code> + timer; po TTL auto-logout</li>
+              <li>Rozgłoś <code>SESSION_EXPIRED</code> – inne MF reagują (toast, redirect)</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: po TTL użytkownik wylogowany bez akcji; stan znika z sessionStorage.</p>
+            <p class="smaller nx">📄 <code>apps/shell/.../auth/session.service.ts</code>, <code>event-bus</code> · TTL 15s na demo</p>
+          </section>
+
+          <section class="checkpoint">
+            <h2>Ćwiczenie 18 – ESLint: granice importów</h2>
+            <ul class="small">
+              <li>Otaguj projekty (<code>type:*</code>, <code>scope:*</code>) i dopisz <code>depConstraints</code></li>
+              <li><code>nx lint flights</code> ma wywalić import z cart; <code>nx graph</code> pokazuje granice</li>
+            </ul>
+            <p class="smaller dod">✅ DoD: dozwolone zależności przechodzą, zakazany import = błąd lint.</p>
+            <p class="smaller nx">📄 <code>eslint.config.mjs</code>, <code>*/project.json</code> (tags) · bez Nx: <code>no-restricted-imports</code></p>
+          </section>
+        </section>
+
         <!-- ===== PODSUMOWANIE / CO DALEJ ===== -->
         <section>
           <section>
